@@ -5,6 +5,8 @@
 #include <ctype.h>
 #include <errno.h>
 #include "translate.h"
+#include <sys/types.h>
+#include <sys/stat.h>
 
 char* concat(const char *s1, const char *s2){
     const size_t len1 = strlen(s1);
@@ -22,32 +24,19 @@ void copy_str(char *tgt, const char *src) {
 	ptr[strlen(src)] = '\0';
 }
 
-void copy_path(char* argv1, char** path){
-    char *ptr;
+void copy_path(char* argv1, char** path) {
+    // set the target folder is ./test_output/
+    *path = strdup("./test_output/");
+    if (*path == NULL) {
+        perror("strdup failed");
+        exit(2);
+    }
 
-	if(!(*path = (char*)malloc(sizeof(char)*strlen(argv1)))){
-		printf("malloc is failed in 'main', copy the argv[1] to char *path.\n");
-		exit(2);
-	}
-        
-	copy_str(*path,argv1);
-
-	ptr = *path + strlen(*path);
-    
-	//find the last '/' in argv1
-	while(ptr != *path){
-		if(*ptr == '/'){
-			*ptr = '\0';
-			break;
-		}
-		ptr--;
-	}
-
-    if(ptr == *path)
-		**path = '\0';
-	
-    if(**path)
-		strcat(*path,"/");
+    // make sure test_output folder is exist
+    if (mkdir(*path, 0777) && errno != EEXIST) {
+        perror("mkdir failed");
+        exit(2);
+    }
 }
 
 void write_data_hex(uint8_t* mem,FILE* data_file){
