@@ -24,21 +24,6 @@ void copy_str(char *tgt, const char *src) {
 	ptr[strlen(src)] = '\0';
 }
 
-void copy_path(char* argv1, char** path) {
-    // set the target folder is ./test_output/
-    *path = strdup("./test_output/");
-    if (*path == NULL) {
-        perror("strdup failed");
-        exit(2);
-    }
-
-    // make sure test_output folder is exist
-    if (mkdir(*path, 0777) && errno != EEXIST) {
-        perror("mkdir failed");
-        exit(2);
-    }
-}
-
 void write_data_hex(uint8_t* mem,FILE* data_file){
     uint8_t ret = 0;
 
@@ -52,12 +37,18 @@ void translate_to_machine_code(uint8_t* mem,instr* imem, char* argv1){
     uint32_t inst_cnt = 0;
 	bool dexit = false;
 
-	char* path;
-	copy_path(argv1, &path);
+	// set the dump folder is ./test_output/
+	const char* dump_dir = "./test_output/";
+	
+	// make sure the target directory is exist
+	if (mkdir(dump_dir, 0777) && errno != EEXIST) {
+        perror("mkdir failed");
+        exit(EXIT_FAILURE);
+    }
 
-	FILE *mch_file = fopen(concat(path,"inst.hex"), "w");
-	FILE *inst_file = fopen(concat(path,"inst.asm"), "w");
-	FILE *data_file = fopen(concat(path,"data.hex"), "w");
+	FILE *mch_file = fopen(concat(dump_dir,"inst.hex"), "w");
+	FILE *inst_file = fopen(concat(dump_dir,"inst.asm"), "w");
+	FILE *data_file = fopen(concat(dump_dir,"data.hex"), "w");
 
 	while(!dexit){
 		instr i = imem[inst_cnt];
