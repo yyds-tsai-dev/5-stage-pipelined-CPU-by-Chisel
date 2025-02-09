@@ -170,9 +170,9 @@ class PiplinedCPU(memAddrWidth: Int, memDataWidth: Int) extends Module {
     /* Test */
     io.E_Branch_taken := controller.io.E_Branch_taken
     // TODO : Flush signal should be modified
-    io.Flush := controller.io.Flush
+    io.Flush := controller.io.Flush_WB_ID_DH | controller.io.Flush_BH
     // TODO : Stall signal should be modified
-    io.Stall_DH := controller.io.Stall_DH
+    io.Stall_DH := controller.io.Stall_WB_ID_DH
     io.Stall_MA := controller.io.Stall_MA
     io.IF_PC := stage_IF.io.pc
     io.ID_PC := stage_ID.io.pc
