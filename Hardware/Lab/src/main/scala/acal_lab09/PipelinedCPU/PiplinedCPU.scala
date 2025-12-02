@@ -61,7 +61,10 @@ class PiplinedCPU(memAddrWidth: Int, memDataWidth: Int) extends Module {
 
     /* Wire Connect */
     // === IF stage reg (PC reg) ======================================================
-    stage_IF.io.Stall := controller.io.Hcf        // To Be Modified
+    val is_IF_HCF = io.InstMem.rdata(6,0) === HCF
+    // stage_IF.io.Stall := controller.io.Hcf        // To Be Modified
+    // stage_IF.io.Stall := (controller.io.Hcf||controller.io.Stall_WB_ID_DH)
+    stage_IF.io.Stall := (controller.io.Hcf || controller.io.Stall_WB_ID_DH || is_IF_HCF) && !controller.io.Flush_BH
     stage_IF.io.next_pc_in := datapath_IF.io.next_pc
 
     // IF Block Datapath
@@ -80,8 +83,11 @@ class PiplinedCPU(memAddrWidth: Int, memDataWidth: Int) extends Module {
     io.InstMem.wdata := 0.U // not used
 
     // === ID stage reg ==============================================================
-    stage_ID.io.Flush := false.B    // To Be Modified
-    stage_ID.io.Stall := controller.io.Hcf      // To Be Modified
+    // stage_ID.io.Flush := false.B    // To Be Modified
+    stage_ID.io.Flush := controller.io.Flush_BH
+    // stage_ID.io.Stall := controller.io.Hcf      // To Be Modified
+    // stage_ID.io.Stall := (controller.io.Hcf||controller.io.Stall_WB_ID_DH)
+    stage_ID.io.Stall := (controller.io.Hcf || controller.io.Stall_WB_ID_DH) && !controller.io.Flush_BH
     stage_ID.io.inst_in := datapath_IF.io.inst
     stage_ID.io.pc_in := stage_IF.io.pc
 
@@ -93,7 +99,8 @@ class PiplinedCPU(memAddrWidth: Int, memDataWidth: Int) extends Module {
     datapath_ID.io.ImmSel := controller.io.D_ImmSel
 
     // === EXE stage reg ==============================================================
-    stage_EXE.io.Flush := false.B // To Be Modified
+    // stage_EXE.io.Flush := false.B // To Be Modified
+    stage_EXE.io.Flush := controller.io.Flush_BH || controller.io.Flush_WB_ID_DH
     stage_EXE.io.Stall := controller.io.Hcf   // To Be Modified
     stage_EXE.io.pc_in := stage_ID.io.pc
     stage_EXE.io.inst_in := stage_ID.io.inst

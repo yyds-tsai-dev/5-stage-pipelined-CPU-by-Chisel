@@ -79,13 +79,35 @@ class Controller(memAddrWidth: Int) extends Module {
 
   // Control signal - Branch/Jump
   val E_En = Wire(Bool())
-  E_En := (EXE_opcode===BRANCH)         // To Be Modified
+  // E_En := (EXE_opcode===BRANCH)         // To Be Modified
+  E_En := (EXE_opcode === BRANCH || EXE_opcode === JAL || EXE_opcode === JALR)
+
   val E_Branch_taken = Wire(Bool())
+  // E_Branch_taken := MuxLookup(EXE_opcode, false.B, Seq(
+  //         BRANCH -> MuxLookup(EXE_funct3, false.B, Seq(
+  //           "b000".U(3.W) -> io.E_BrEq.asUInt,
+  //         )),
+  //       ))    // To Be Modified
+  // val isBranch = (EXE_opcode === BRANCH)
+  // val isJump = (EXE_opcode === JAL) || (EXE_opcode === JALR)
+  // val branchConditionMet = MuxLookup(EXE_funct3, false.B, Seq(
+  //   EQ  -> io.E_BrEq,
+  //   NE  -> !io.E_BrEq,
+  //   LT  -> io.E_BrLT,
+  //   GE  -> !io.E_BrLT,
+  //   LTU -> io.E_BrLT,
+  //   GEU -> !io.E_BrLT
+  // ))
+  // E_Branch_taken := (isBranch && branchConditionMet) || isJump
   E_Branch_taken := MuxLookup(EXE_opcode, false.B, Seq(
-          BRANCH -> MuxLookup(EXE_funct3, false.B, Seq(
-            "b000".U(3.W) -> io.E_BrEq.asUInt,
-          )),
-        ))    // To Be Modified
+    JAL -> true.B,
+    JALR -> true.B,
+    BRANCH -> MuxLookup(EXE_funct3, false.B, Seq(
+      "b000".U -> io.E_BrEq, "b001".U -> !io.E_BrEq,
+      "b100".U -> io.E_BrLT, "b101".U -> !io.E_BrLT,
+      "b110".U -> io.E_BrLT, "b111".U -> !io.E_BrLT,
+    )),
+  ))
 
   io.E_En := E_En
   io.E_Branch_taken := E_Branch_taken
@@ -93,6 +115,7 @@ class Controller(memAddrWidth: Int) extends Module {
   // pc predict miss signal
   val Predict_Miss = Wire(Bool())
   Predict_Miss := (E_En && E_Branch_taken && io.ID_pc=/=io.EXE_target_pc)
+  // Predict_Miss := E_Branch_taken && (io.ID_pc =/= io.EXE_target_pc)
 
   // Control signal - PC
   when(Predict_Miss){
@@ -105,24 +128,58 @@ class Controller(memAddrWidth: Int) extends Module {
   io.E_BrUn := (io.EXE_Inst(13) === 1.U)
 
   // Control signal - Immediate generator
+  // io.D_ImmSel := MuxLookup(ID_opcode, 0.U, Seq(
+  //   OP_IMM -> I_type,
+  //   LOAD -> I_type,
+  //   BRANCH -> B_type,
+  //   LUI -> U_type,
+  // )) // To Be Modified
   io.D_ImmSel := MuxLookup(ID_opcode, 0.U, Seq(
     OP_IMM -> I_type,
-    LOAD -> I_type,
+    LOAD   -> I_type,
+    JALR   -> I_type,
+    STORE  -> S_type,
     BRANCH -> B_type,
-    LUI -> U_type,
-  )) // To Be Modified
+    JAL    -> J_type,
+    LUI    -> U_type,
+    AUIPC  -> U_type
+  ))
 
   // Control signal - Scalar ALU
-  io.E_ASel := MuxLookup(EXE_opcode, 0.U, Seq(
-    BRANCH -> 1.U,
-    LUI -> 2.U,
-  ))    // To Be Modified
-  io.E_BSel := 1.U // To Be Modified
+  // io.E_ASel := MuxLookup(EXE_opcode, 0.U, Seq(
+  //   BRANCH -> 1.U,
+  //   LUI -> 2.U,
+  // ))    // To Be Modified
+  // io.E_BSel := 1.U // To Be Modified
 
+  // 0: rs1, 1: PC, 2: Zero
+  io.E_ASel := MuxLookup(EXE_opcode, 0.U, Seq(
+    BRANCH -> 1.U, // PC + Imm
+    JAL    -> 1.U, // PC + Imm
+    AUIPC  -> 1.U, // PC + Imm
+    LUI    -> 2.U  // 0  + Imm
+  ))
+  // 0: rs2, 1: Imm
+  io.E_BSel := MuxLookup(EXE_opcode, 0.U, Seq(
+    OP_IMM -> 1.U,
+    LOAD   -> 1.U,
+    STORE  -> 1.U,
+    BRANCH -> 1.U,
+    JAL    -> 1.U,
+    JALR   -> 1.U,
+    LUI    -> 1.U,
+    AUIPC  -> 1.U
+  ))
+
+  // io.E_ALUSel := MuxLookup(EXE_opcode, (Cat(0.U(7.W), "b11111".U, 0.U(3.W))), Seq(
+  //   OP -> (Cat(EXE_funct7, "b11111".U, EXE_funct3)),
+  //   OP_IMM -> (Cat(0.U(7.W), "b11111".U, EXE_funct3))
+  // )) // To Be Modified
+  val isSRAI = (EXE_opcode === OP_IMM) && (EXE_funct3 === "b101".U) && (EXE_funct7(5))
   io.E_ALUSel := MuxLookup(EXE_opcode, (Cat(0.U(7.W), "b11111".U, 0.U(3.W))), Seq(
     OP -> (Cat(EXE_funct7, "b11111".U, EXE_funct3)),
-    OP_IMM -> (Cat(0.U(7.W), "b11111".U, EXE_funct3))
-  )) // To Be Modified
+    OP_IMM -> Mux(isSRAI, SRA, Cat(0.U(7.W), "b11111".U, EXE_funct3))
+  ))
 
   // Control signal - Data Memory
   io.DM_Mem_R := (MEM_opcode===LOAD)
@@ -135,28 +192,117 @@ class Controller(memAddrWidth: Int) extends Module {
   io.IM_Length := "b0010".U // always load a word(inst)
 
   // Control signal - Scalar Write Back
+  // io.W_RegWEn := MuxLookup(WB_opcode, false.B, Seq(
+  //   OP_IMM -> true.B,
+  //   LOAD -> true.B,
+  //   LUI -> true.B,
+  // ))  // To Be Modified
   io.W_RegWEn := MuxLookup(WB_opcode, false.B, Seq(
     OP_IMM -> true.B,
-    LOAD -> true.B,
-    LUI -> true.B,
-  ))  // To Be Modified
+    OP     -> true.B,
+    LOAD   -> true.B,
+    JAL    -> true.B,
+    JALR   -> true.B,
+    LUI    -> true.B,
+    AUIPC  -> true.B
+  ))
 
 
+  // io.W_WBSel := MuxLookup(WB_opcode, ALUOUT, Seq(
+  //   LOAD -> LD_DATA,
+  // )) // To Be Modified
   io.W_WBSel := MuxLookup(WB_opcode, ALUOUT, Seq(
     LOAD -> LD_DATA,
-  )) // To Be Modified
+    JAL  -> PC_PLUS_4,
+    JALR -> PC_PLUS_4
+  ))
 
   // Control signal - Others
-  io.Hcf := (IF_opcode === HCF)
+  // io.Hcf := (IF_opcode === HCF)
+  io.Hcf := (WB_opcode === HCF)
 
   /****************** Data Hazard ******************/
+  val ID_rs1 = io.ID_Inst(19, 15)
+  val ID_rs2 = io.ID_Inst(24, 20)
+  val EXE_rd = io.EXE_Inst(11, 7)
+  val MEM_rd = io.MEM_Inst(11, 7)
+  val WB_rd  = io.WB_Inst(11, 7)
+
+  // Use rs in ID stage 
+  val is_D_use_rs1 = Wire(Bool()) 
+  val is_D_use_rs2 = Wire(Bool())
+  // is_D_use_rs1 := MuxLookup(ID_opcode,false.B,Seq(
+  //   BRANCH -> true.B,
+  // ))   // To Be Modified
+  // is_D_use_rs2 := MuxLookup(ID_opcode,false.B,Seq(
+  //   BRANCH -> true.B,
+  // ))   // To Be Modified
+  is_D_use_rs1 := MuxLookup(ID_opcode, false.B, Seq(
+    BRANCH -> true.B,
+    OP_IMM -> true.B,
+    OP     -> true.B, // R-type (add, sub...)
+    LOAD   -> true.B,
+    STORE  -> true.B,
+    JALR   -> true.B
+  ))
+  is_D_use_rs2 := MuxLookup(ID_opcode, false.B, Seq(
+    BRANCH -> true.B,
+    OP     -> true.B, // R-type
+    STORE  -> true.B
+  ))
+
+  val use_rd_opcode_map = Seq(
+    OP_IMM -> true.B, 
+    OP     -> true.B, 
+    LOAD   -> true.B, 
+    LUI    -> true.B, 
+    AUIPC  -> true.B, 
+    JAL    -> true.B, 
+    JALR   -> true.B
+  )
+  val is_E_use_rd = Wire(Bool())
+  val is_M_use_rd = Wire(Bool())
+  // Use rd in WB stage
+  val is_W_use_rd = Wire(Bool())
+  is_E_use_rd := MuxLookup(EXE_opcode, false.B, use_rd_opcode_map)
+  is_M_use_rd := MuxLookup(MEM_opcode, false.B, use_rd_opcode_map)
+  // is_W_use_rd := MuxLookup(WB_opcode,false.B,Seq(
+  //   OP_IMM -> true.B,
+  // ))   // To Be Modified
+  is_W_use_rd := MuxLookup(WB_opcode,  false.B, use_rd_opcode_map)
+
+  // Hazard condition (rd, rs overlap)
+  val is_D_rs1_E_rd_overlap = Wire(Bool())
+  val is_D_rs2_E_rd_overlap = Wire(Bool())
+  val is_D_rs1_M_rd_overlap = Wire(Bool())
+  val is_D_rs2_M_rd_overlap = Wire(Bool())
+  val is_D_rs1_W_rd_overlap = Wire(Bool())
+  val is_D_rs2_W_rd_overlap = Wire(Bool())
+
+  is_D_rs1_E_rd_overlap := is_D_use_rs1 && is_E_use_rd && (ID_rs1 === EXE_rd) && (EXE_rd =/= 0.U)
+  is_D_rs2_E_rd_overlap := is_D_use_rs2 && is_E_use_rd && (ID_rs2 === EXE_rd) && (EXE_rd =/= 0.U)
+  
+  is_D_rs1_M_rd_overlap := is_D_use_rs1 && is_M_use_rd && (ID_rs1 === MEM_rd) && (MEM_rd =/= 0.U)
+  is_D_rs2_M_rd_overlap := is_D_use_rs2 && is_M_use_rd && (ID_rs2 === MEM_rd) && (MEM_rd =/= 0.U)
+  
+  is_D_rs1_W_rd_overlap := is_D_use_rs1 && is_W_use_rd && (ID_rs1 === WB_rd) && (WB_rd =/= 0.U(5.W))
+  is_D_rs2_W_rd_overlap := is_D_use_rs2 && is_W_use_rd && (ID_rs2 === WB_rd) && (WB_rd =/= 0.U(5.W))
 
   // Control signal - Stall
-  io.Stall_WB_ID_DH := false.B // Stall for Data Hazard
+  // io.Stall_WB_ID_DH := false.B // Stall for Data Hazard
+  // io.Stall_WB_ID_DH := (is_D_rs1_W_rd_overlap || is_D_rs2_W_rd_overlap)
+  io.Stall_WB_ID_DH := is_D_rs1_E_rd_overlap || is_D_rs2_E_rd_overlap ||
+                       is_D_rs1_M_rd_overlap || is_D_rs2_M_rd_overlap ||
+                       is_D_rs1_W_rd_overlap || is_D_rs2_W_rd_overlap
   io.Stall_MA := false.B // Stall for Waiting Memory Access
   // Control signal - Flush
-  io.Flush_WB_ID_DH := false.B
-  io.Flush_BH := false.B
+  // io.Flush_WB_ID_DH := false.B
+  // io.Flush_WB_ID_DH := (is_D_rs1_W_rd_overlap || is_D_rs2_W_rd_overlap)
+  io.Flush_WB_ID_DH := is_D_rs1_E_rd_overlap || is_D_rs2_E_rd_overlap ||
+                       is_D_rs1_M_rd_overlap || is_D_rs2_M_rd_overlap ||
+                       is_D_rs1_W_rd_overlap || is_D_rs2_W_rd_overlap
+  // io.Flush_BH := false.B
+  io.Flush_BH := Predict_Miss
 
   // Control signal - Data Forwarding (Bonus)
 
