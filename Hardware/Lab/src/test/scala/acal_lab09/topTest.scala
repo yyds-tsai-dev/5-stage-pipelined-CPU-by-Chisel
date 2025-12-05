@@ -11,6 +11,22 @@ class topTest(dut:top) extends PeekPokeTester(dut){
     val filename = "./src/main/resource/inst.asm"
     val lines = Source.fromFile(filename).getLines.toList
 
+    /* Lab 9_3 performance counter (Additions) */
+    var Cycle_Count = 0
+    var Inst_Count = 0
+    var Conditional_Branch_Count = 0
+    var Unconditional_Branch_Count = 0
+    var Conditional_Branch_Hit_Count = 0
+    var Unconditional_Branch_Hit_Count = 0
+    var Flush_Count = 0
+    var Mem_Read_Stall_Cycle_Count = 0
+    var Mem_Write_Stall_Cycle_Count = 0
+    var Mem_Read_Request_Count = 0
+    var Mem_Write_Request_Count = 0
+    var Mem_Read_Bytes_Count = 0
+    var Mem_Write_Bytes_Count = 0
+    /* Lab 9_3 performance counter */
+
     while(!peek(dut.io.Hcf)){
         var PC_IF = peek(dut.io.IF_PC).toInt
         var PC_ID = peek(dut.io.ID_PC).toInt
@@ -50,6 +66,58 @@ class topTest(dut:top) extends PeekPokeTester(dut){
         println(s"[Flush ] ${"%1d".format(Flush)} [Stall_MA ] ${"%1d".format(Stall_MA)} [Stall_DH ] ${"%1d".format(Stall_DH)} ")
         println("==============================================")
 
+        /* Lab 9_3 performance counter (Logic) */
+        Cycle_Count += 1 //Cycle
+        if(Stall_MA==0 && Stall_DH==0){
+            Inst_Count += 1   // Not Stall, read inst
+
+            if(EXE_Branch==1){
+                Conditional_Branch_Count += 1
+                if(Flush == 0){
+                    Conditional_Branch_Hit_Count += 1
+                }else{
+                    Flush_Count += 1
+                }
+            }
+            if(EXE_Jump==1){
+                Unconditional_Branch_Count += 1
+                if(Flush == 0){
+                    Unconditional_Branch_Hit_Count += 1
+                }else{
+                    Flush_Count += 1
+                }
+            }
+        }
+        // Check for Stalls (Memory Stage)
+        if(Stall_MA == 1){
+             val inst_mem_str = lines(PC_MEM >> 2)
+             if(inst_mem_str.contains("lw") || inst_mem_str.contains("lh") || inst_mem_str.contains("lb")){
+                 Mem_Read_Stall_Cycle_Count += 1
+             }
+             if(inst_mem_str.contains("sw") || inst_mem_str.contains("sh") || inst_mem_str.contains("sb")){
+                 Mem_Write_Stall_Cycle_Count += 1
+             }
+        }
+        // Check for Requests (Execute Stage - Count when not stalled)
+        else if(Stall_DH == 0){ 
+             val inst_exe_str = lines(PC_EXE >> 2)
+             // Read Requests
+             if(inst_exe_str.contains("lw") || inst_exe_str.contains("lh") || inst_exe_str.contains("lb")){
+                 Mem_Read_Request_Count += 1
+                 if(inst_exe_str.contains("lw")) Mem_Read_Bytes_Count += 4
+                 else if(inst_exe_str.contains("lh")) Mem_Read_Bytes_Count += 2
+                 else if(inst_exe_str.contains("lb")) Mem_Read_Bytes_Count += 1
+             }
+             // Write Requests
+             if(inst_exe_str.contains("sw") || inst_exe_str.contains("sh") || inst_exe_str.contains("sb")){
+                 Mem_Write_Request_Count += 1
+                 if(inst_exe_str.contains("sw")) Mem_Write_Bytes_Count += 4
+                 else if(inst_exe_str.contains("sh")) Mem_Write_Bytes_Count += 2
+                 else if(inst_exe_str.contains("sb")) Mem_Write_Bytes_Count += 1
+             }
+        }
+        /* Lab 9_3 performance counter */
+        
         step(1)
     }
     step(1)
@@ -78,6 +146,37 @@ class topTest(dut:top) extends PeekPokeTester(dut){
                 s"reg[${"%02d".format(8*i+6)}]：${value_6} " +
                 s"reg[${"%02d".format(8*i+7)}]：${value_7} ")
     }
+
+    // Performance Counter
+    println("==============================================================")
+    println("Performance Counter:")
+    println(s"[Cycle Count                    ] ${"%8d".format(Cycle_Count)}")
+    println(s"[Inst Count                     ] ${"%8d".format(Inst_Count)}")
+    println(s"[Conditional Branch Count       ] ${"%8d".format(Conditional_Branch_Count)}")
+    println(s"[Unconditional Branch Count     ] ${"%8d".format(Unconditional_Branch_Count)}")
+    println(s"[Conditional Branch Hit Count   ] ${"%8d".format(Conditional_Branch_Hit_Count)}")
+    println(s"[Unconditional Branch Hit Count ] ${"%8d".format(Unconditional_Branch_Hit_Count)}")
+    println(s"[Flush Count                    ] ${"%8d".format(Flush_Count)}")
+    println(s"[Mem Read Stall Cycle Count ] ${"%8d".format(Mem_Read_Stall_Cycle_Count)}")
+    println(s"[Mem Write Stall Cycle Count] ${"%8d".format(Mem_Write_Stall_Cycle_Count)}")
+    println(s"[Mem Read Request Count     ] ${"%8d".format(Mem_Read_Request_Count)}")
+    println(s"[Mem Write Request Count    ] ${"%8d".format(Mem_Write_Request_Count)}")
+    println(s"[Mem Read Bytes Count       ] ${"%8d".format(Mem_Read_Bytes_Count)}")
+    println(s"[Mem Write Bytes Count      ] ${"%8d".format(Mem_Write_Bytes_Count)}")
+
+    // Performance Analysis
+    println("==============================================================")
+    println("Performance Analysis:")
+    val cpi = Cycle_Count.toFloat / Inst_Count.toFloat
+    val avg_read_stall = if(Mem_Read_Request_Count > 0) Mem_Read_Stall_Cycle_Count.toFloat / Mem_Read_Request_Count.toFloat else 0.0
+    val avg_write_stall = if(Mem_Write_Request_Count > 0) Mem_Write_Stall_Cycle_Count.toFloat / Mem_Write_Request_Count.toFloat else 0.0
+    val total_bandwidth = Mem_Read_Bytes_Count + Mem_Write_Bytes_Count
+
+    println(s"[CPI                            ] ${"%8f".format(cpi)}")
+    println(s"[Average Mem Read Stall Cycle   ] ${"%8f".format(avg_read_stall)}")
+    println(s"[Average Mem Write Stall Cycle  ] ${"%8f".format(avg_write_stall)}")
+    println(s"[Total Bus bandwidth requirement] ${"%8d".format(total_bandwidth)}")
+    println("==============================================================")
 }
 
 object topTest extends App{
