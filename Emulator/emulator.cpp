@@ -97,6 +97,7 @@ instr_type parse_instr(char* tok) {
 	if ( streq(tok, "bgeu") ) return BGEU;
 	if ( streq(tok, "blt") ) return BLT;
 	if ( streq(tok, "bltu") ) return BLTU;
+	// if ( streq(tok, "bltz") ) return BLTZ;
 	if ( streq(tok, "bne") ) return BNE;
 
 	// jal
@@ -514,6 +515,20 @@ int parse_pseudoinstructions(int line, char* ftok, instr* imem, int ioff, label_
 		append_source("beq", "x0", o1, o2, src, i);
 		return 1;
 	}
+	if ( streq(ftok, "bltz" )) {
+        // bltz rs1, label
+        if ( !o1 || !o2 || o3 ) print_syntax_error(line, "Invalid format");
+        instr* i = &imem[ioff];
+        
+		i->op = BLT;
+        i->a1.type = OPTYPE_REG; i->a1.reg = parse_reg(o1, line);
+        i->a2.type = OPTYPE_REG; i->a2.reg = 0; 
+        i->a3.type = OPTYPE_LABEL; strncpy(i->a3.label, o2, MAX_LABEL_LEN);
+        i->orig_line = line;
+
+        append_source("blt", o1, "x0", o2, src, i);
+        return 1;
+    }
 	if ( streq(ftok, "bgt" )) {
 		if ( !o1 || !o2 || !o3 || o4 ) print_syntax_error(line, "Invalid format");
 		instr* i = &imem[ioff];

@@ -40,6 +40,7 @@ typedef enum {
     VSE8_V,
     VADD_VV,
     VMUL_VX,
+	// BLTZ,
     //*****************
 
 	ADD,
