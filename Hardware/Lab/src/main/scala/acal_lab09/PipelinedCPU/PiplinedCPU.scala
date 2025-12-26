@@ -64,7 +64,9 @@ class PiplinedCPU(memAddrWidth: Int, memDataWidth: Int) extends Module {
     val is_IF_HCF = io.InstMem.rdata(6,0) === HCF
     // stage_IF.io.Stall := controller.io.Hcf        // To Be Modified
     // stage_IF.io.Stall := (controller.io.Hcf||controller.io.Stall_WB_ID_DH)
-    stage_IF.io.Stall := (controller.io.Hcf || controller.io.Stall_WB_ID_DH || is_IF_HCF) && !controller.io.Flush_BH
+    // stage_IF.io.Stall := (controller.io.Hcf || controller.io.Stall_WB_ID_DH || is_IF_HCF) && !controller.io.Flush_BH
+    // === Fix ===
+    stage_IF.io.Stall := (controller.io.Hcf || controller.io.Stall_WB_ID_DH || controller.io.Stall_MA || is_IF_HCF) && !controller.io.Flush_BH
     stage_IF.io.next_pc_in := datapath_IF.io.next_pc
 
     // IF Block Datapath
@@ -87,7 +89,9 @@ class PiplinedCPU(memAddrWidth: Int, memDataWidth: Int) extends Module {
     stage_ID.io.Flush := controller.io.Flush_BH
     // stage_ID.io.Stall := controller.io.Hcf      // To Be Modified
     // stage_ID.io.Stall := (controller.io.Hcf||controller.io.Stall_WB_ID_DH)
-    stage_ID.io.Stall := (controller.io.Hcf || controller.io.Stall_WB_ID_DH) && !controller.io.Flush_BH
+    // stage_ID.io.Stall := (controller.io.Hcf || controller.io.Stall_WB_ID_DH) && !controller.io.Flush_BH
+    // === Fix ===
+    stage_ID.io.Stall := (controller.io.Hcf || controller.io.Stall_WB_ID_DH || controller.io.Stall_MA) && !controller.io.Flush_BH
     stage_ID.io.inst_in := datapath_IF.io.inst
     stage_ID.io.pc_in := stage_IF.io.pc
 
@@ -101,7 +105,9 @@ class PiplinedCPU(memAddrWidth: Int, memDataWidth: Int) extends Module {
     // === EXE stage reg ==============================================================
     // stage_EXE.io.Flush := false.B // To Be Modified
     stage_EXE.io.Flush := controller.io.Flush_BH || controller.io.Flush_WB_ID_DH
-    stage_EXE.io.Stall := controller.io.Hcf   // To Be Modified
+    // stage_EXE.io.Stall := controller.io.Hcf   // To Be Modified
+    // === Fix ===
+    stage_EXE.io.Stall := controller.io.Hcf || controller.io.Stall_MA
     stage_EXE.io.pc_in := stage_ID.io.pc
     stage_EXE.io.inst_in := stage_ID.io.inst
     stage_EXE.io.imm_in := datapath_ID.io.imm
@@ -119,7 +125,9 @@ class PiplinedCPU(memAddrWidth: Int, memDataWidth: Int) extends Module {
     datapath_EXE.io.E_ALUSel := controller.io.E_ALUSel
 
     // === MEM stage reg ==============================================================
-    stage_MEM.io.Stall := controller.io.Hcf        // To Be Modified
+    // stage_MEM.io.Stall := controller.io.Hcf        // To Be Modified
+    // === Fix ===
+    stage_MEM.io.Stall := controller.io.Hcf || controller.io.Stall_MA
     stage_MEM.io.pc_in := stage_EXE.io.pc
     stage_MEM.io.inst_in := stage_EXE.io.inst
     stage_MEM.io.DM_wdata_in := datapath_EXE.io.EXE_rs2_rdata_out
@@ -140,7 +148,9 @@ class PiplinedCPU(memAddrWidth: Int, memDataWidth: Int) extends Module {
     io.DataMem.wdata := datapath_MEM.io.Mem_Write_Data
 
     // === WB stage reg ==============================================================
-    stage_WB.io.Stall := controller.io.Hcf        // To Be Modified
+    // stage_WB.io.Stall := controller.io.Hcf        // To Be Modified
+    // === Fix ===
+    stage_WB.io.Stall := controller.io.Hcf || controller.io.Stall_MA
     stage_WB.io.pc_plus4_in := datapath_MEM.io.MEM_pc_plus_4
     stage_WB.io.inst_in := stage_MEM.io.inst
     stage_WB.io.alu_out_in := datapath_MEM.io.MEM_alu_out

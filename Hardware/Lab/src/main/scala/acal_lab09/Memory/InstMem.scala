@@ -10,6 +10,8 @@ class InstMem(bits:Int) extends Module {
     //32kB -> bits = 15
     val raddr = Input(UInt(bits.W))
     val inst = Output(UInt(32.W))
+    // Add Valid signal
+    val valid = Output(Bool())
   })
   val memory = Mem((1<<bits), UInt(8.W))
   loadMemoryFromFile(memory, "./src/main/resource/inst.hex")
@@ -20,5 +22,6 @@ class InstMem(bits:Int) extends Module {
               memory((io.raddr+1.U)),
               memory((io.raddr+0.U)))
 
-  io.inst :=rdata
+  io.inst := rdata
+  io.valid := true.B 
 }

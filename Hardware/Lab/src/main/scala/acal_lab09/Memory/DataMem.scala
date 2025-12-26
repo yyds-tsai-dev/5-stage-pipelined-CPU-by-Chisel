@@ -17,6 +17,9 @@ class DataMem(bits: Int) extends Module {
     val wen          = Input(Bool())
     val waddr        = Input(UInt(bits.W))
     val wdata        = Input(UInt(32.W))
+    
+    // Add Valid signal
+    val valid        = Output(Bool())
   })
 
   val memory = Mem(1 << bits, UInt(8.W))
@@ -79,4 +82,6 @@ class DataMem(bits: Int) extends Module {
       }
     }
   }
+  
+  io.valid := true.B
 }

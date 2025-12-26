@@ -294,7 +294,10 @@ class Controller(memAddrWidth: Int) extends Module {
   io.Stall_WB_ID_DH := is_D_rs1_E_rd_overlap || is_D_rs2_E_rd_overlap ||
                        is_D_rs1_M_rd_overlap || is_D_rs2_M_rd_overlap ||
                        is_D_rs1_W_rd_overlap || is_D_rs2_W_rd_overlap
-  io.Stall_MA := false.B // Stall for Waiting Memory Access
+  // === Fix ===
+  // io.Stall_MA := false.B // Stall for Waiting Memory Access
+  io.Stall_MA := !io.IM_Valid || ((io.DM_Mem_R || io.DM_Mem_W) && !io.DM_Valid)
+  
   // Control signal - Flush
   // io.Flush_WB_ID_DH := false.B
   // io.Flush_WB_ID_DH := (is_D_rs1_W_rd_overlap || is_D_rs2_W_rd_overlap)
@@ -307,6 +310,5 @@ class Controller(memAddrWidth: Int) extends Module {
   // Control signal - Data Forwarding (Bonus)
 
   /****************** Data Hazard End******************/
-
 
 }
