@@ -6,4 +6,4 @@ git pull
 git status
 git add -A
 git commit -m "$COMMIT_MSG" || echo "No changes to commit"
-git push --set-upstream gitlab main
+git push --set-upstream github main
